@@ -1,0 +1,7 @@
+interface:
+  display_name: "Autonomous Workflow"
+  short_description: "Autonomous delivery workflow"
+  default_prompt: "Use $autonomous-workflow to take this from research through validation, asking only for blocking decisions."
+
+policy:
+  allow_implicit_invocation: true
