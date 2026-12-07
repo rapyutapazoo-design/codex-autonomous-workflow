@@ -80,3 +80,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 - The workflow asks only for blocking decisions.
 - An implementation request alone does not authorize push, publishing or deletion.
 - The secret scan before Git finalization is a heuristic, not proof that no secrets exist.
+
+## License
+
+Licensed under the [Apache License 2.0](./LICENSE). You may use, modify, redistribute and use it commercially. When you redistribute or publish it, include `LICENSE` and keep the attribution in [`NOTICE`](./NOTICE) (author name and repository URL).
