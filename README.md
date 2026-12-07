@@ -4,6 +4,8 @@ Codex skill for autonomous, end-to-end task execution.
 
 This repository contains the `autonomous-workflow` skill. It carries out authorized code, browser and server work with bounded parallel investigation, evidence-based verification and phase-specific model selection. Git finalization happens only when requested.
 
+The same skill is kept in [rapyu-codex-skills](https://github.com/rapyutapazoo-design/rapyu-codex-skills). Make changes there first, then copy `autonomous-workflow/` here.
+
 ## Phases
 
 research → consult → plan → implement → review → push
