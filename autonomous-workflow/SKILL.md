@@ -1,135 +1,69 @@
 ---
 name: autonomous-workflow
-description: Use when the user asks for autonomous or end-to-end execution such as 「自律実行して」「自動で最後まで進めて」「オートフロー」「auto-flow」「調査から実装まで」「チェックしてコミットまで」. Orchestrates research, consultation, planning, implementation, validation, safety review, and optional git finalization while minimizing user interruptions and selecting the cheapest capable model profile for each phase. If ambiguity would materially change the outcome, batch questions through request_user_input / AskUserQuestion before proceeding.
+description: Execute authorized code, browser and server work end to end with bounded parallel investigation, evidence-based verification and phase-specific model selection. Use for 「自律実行して」「オートフロー」「auto-flow」「調査から実装まで」; do not start implementation for consultation or planning-only requests.
 ---
 
 # Autonomous Workflow
 
-Run an end-to-end task workflow with minimal interruptions while preserving user control at meaningful risk points.
+Complete authorized work with minimal interruptions. Keep these six internal phase keys for compatibility:
 
-Inspired by the phase structure in:
+**調査 / research → 方針検討 / consult → 計画 / plan → 実行 / implement → 検証・レビュー / review → 引き渡し / push**
 
-- `rapyutapazoo-design/claude-auto-flow`
-- `rapyutapazoo-design/claude-skills`
+For code work, execution means implementation and delivery can include authorized Git finalization. For information or browser/server tasks, use the same conceptual flow without inventing code changes or Git work.
 
-Adapt the pattern for Codex: ask only when blocked, batch questions, use existing skills when they fit, and select the cheapest capable model profile per phase.
+Inspired by `rapyutapazoo-design/claude-auto-flow` and `rapyutapazoo-design/claude-skills`.
 
-## Trigger
+## Choose execution mode
 
-Use this skill for requests containing:
+- **Stage one — skill orchestration (default):** Run in the current task. Read [model-routing.md](references/model-routing.md), resolve settings before each phase, and apply them to suitable independent subagent work. This skill authorizes bounded delegation where it is useful and allowed by the runtime. While a worker runs, do useful independent coordination/verification locally. Do not spawn agents merely to simulate a model switch. Preserve the parent model when no supported switch/delegation is possible and record `not_applied` or `unverified`, not successful switching.
+- **Stage two — strict execution:** When every phase must use a verified model/effort pair, read [execution.md](references/execution.md) and use the runner. It uses the installed Codex app-server, checks resolved settings before work, and persists state. Do not silently move work to a separately billed API. Remains sequential and Git-only; no strict parallel scheduler or browser-login/interactive-approval bridge is implemented. Requires a clean Git checkout; use stage one for browser/server operations and work already containing user edits.
 
-- 「自律実行して」
-- 「自動で最後まで進めて」
-- 「全自動で進めて」
-- 「オートフロー」
-- `auto-flow`
-- 「調査から実装まで」
-- 「チェックしてコミットまで」
+Model names live in `config/model-policy.json`, not in this workflow. Defaults are a starting mapping, not a claim about exact price. Verify availability against the runtime catalog. Explicit user choices take priority.
 
-Do not use this skill when the user only asks for consultation, planning, review, or research. In those cases, use the narrower skill.
+## Intake and operating tools
 
-## Core Rules
+Discover the tools, connected surfaces, permissions and supported model settings actually available in this run. Establish target environment (local/staging/production), existing authorization, success criteria and any shared resources before starting operations. An unavailable capability is a limitation to handle, not a reason to fabricate access, change global settings or purchase a service.
 
-- Stay goal-directed: complete the requested workflow end to end when feasible.
-- Ask questions only when the answer materially changes implementation, safety, cost, or irreversible actions.
-- Batch questions with `request_user_input` / AskUserQuestion. Prefer one checkpoint with up to three concise questions over repeated interruptions.
-- If a question is helpful but non-blocking, state the working assumption and continue.
-- Use existing local skills for phases when available:
-  - `researcher` or ordinary web/file research for research.
-  - `consultant-mode` only inside the consultation phase.
-  - `implementation-plan-writer` for planning when a handoff-quality plan is useful.
-  - GitHub/Gmail/document/spreadsheet skills when the task domain clearly triggers them.
-- Do not bypass platform permission prompts. Shell, network, git, and destructive actions still follow Codex approval and sandbox rules.
-- Never auto-push, send email, publish, delete, or expose secrets unless the user explicitly asked for that class of action and all safety checks pass.
+Read only the relevant references:
 
-## Phase Pipeline
+- Independent tools, delegated reasoning or test workers: [parallel-execution.md](references/parallel-execution.md). Default to the parent plus at most two child agents, within actual runtime limits.
+- Chrome, in-app browser or repeatable UI tests: [browser-operations.md](references/browser-operations.md).
+- Remote logs, commands or service operations: [server-operations.md](references/server-operations.md).
+- Completion criteria, evidence and uncertain operation recovery: [verification.md](references/verification.md).
 
-Default pipeline:
+## Six phases
 
-```text
-[Intake] -> [Research if needed] -> [Consult] -> [Plan] -> [Implement] -> [Validate] -> [Safety Review] -> [Finalize]
-```
+| Phase | Normal capability | Outcome and completion condition |
+|---|---|---|
+| research | Light to standard | Establish goal, success criteria, scope and risk; gather relevant files, sources, constraints and unknowns. |
+| consult | Higher reasoning | Compare meaningful alternatives; choose a direction with reasons and assumptions. |
+| plan | Between standard and higher reasoning | Produce a plan covering files, steps, checks, fallback and unresolved decisions. |
+| implement | Standard | Execute authorized changes or operations and meaningful validation; preserve unrelated user changes. |
+| review | Standard or above | Check actual outputs and validation evidence against requirements; review changes and resolve findings. |
+| push | Light to standard | Deliver verified results; perform Git finalization only when requested, confirming destination and content. |
 
-Skip phases that add no value. For example, a tiny deterministic code fix may go straight from intake to implementation and validation.
+Skip phases that add no value or fall outside the request, and record why. For non-code work, record Git push as not applicable and deliver the requested result. Strict runner executes the first five phases and skips push unless authorized; trivial work is better served by stage one. Intake belongs to research, tests to implementation, safety scanning to review, and final reporting follows the last executed phase. Do not create extra top-level phases.
 
-## Intake
+Before editing, say what files will change. Use existing domain skills when useful. Consultation/planning phases do not revoke implementation authorization already given by the user.
 
-Extract:
+## Model selection and handoff
 
-- Goal and success criteria.
-- Scope and non-scope.
-- Whether external research is needed.
-- Whether git finalization is requested.
-- Risk level: low, medium, high.
+Read [model-routing.md](references/model-routing.md) for fixed/auto/hybrid modes, candidate mapping and escalation signals. Read [phase-handoff.md](references/phase-handoff.md) for outputs, model evidence and checkpoint rules. Carry confirmed decisions and validation evidence forward, not raw logs or presumed approvals.
 
-If the goal is missing or multiple incompatible outcomes are possible, use `references/question-policy.md`.
+Escalate only for reasoning difficulty. Permission, credential, network and safety failures need their actual cause addressed. Do not change fixed selections without authorization. Keep corrections and escalation bounded by policy.
 
-## Model Routing
+## Review and push
 
-Read `references/model-routing.md` before delegating to subagents or selecting explicit model profiles.
+For all tasks, map each acceptance condition to observed evidence and disclose anything unverified. For code/Git work additionally:
 
-Summary:
+- Review the diff, Git status, tests and untracked file contents. Run `scripts/check_sensitive_diff.py` locally before Git finalization. This is a heuristic scan, not proof that no secrets exist; investigate findings rather than ignoring or auto-redacting them.
+- Findings return to implementation, followed by necessary tests and another review. If changes occur after review, re-review affected changes before push.
+- Commit and push only when requested. Stage only intended files, use a concise Conventional Commit message, and verify the destination and result. Never force-push as an automatic fallback.
+- An implementation request alone does not authorize push, email, publishing, deleting unrelated data or spending through a new service. Existing approval remains valid; do not ask again solely because the phase changed.
+- If no remote exists, perform a requested local commit if appropriate and report push unavailable. The strict runner instead requires an explicit configured destination before starting a push-authorized run.
 
-- Use the cheapest available model for simple research, repo inspection, formatting, safety scanning, and summaries.
-- Use a standard coding model for implementation.
-- Use a high-reasoning model only for architecture, ambiguous tradeoffs, security-sensitive decisions, or multi-system plans.
-- Prefer sequential local execution over spawning multiple expensive agents when the task is small.
+## Failure and completion
 
-## Phase Instructions
+Use [question-policy.md](references/question-policy.md) only for material ambiguity or missing authorization. Follow the actual question tools available in the current mode. Retry a transient read-only operation at most once when useful; inspect side effects before retrying writes. Stop bounded loops with an actionable explanation.
 
-### 1. Research
-
-Run only when the task depends on current facts, external docs, unfamiliar libraries, product behavior, law, prices, APIs, or repository-specific discovery.
-
-Output: concise facts, source links or file paths, and unresolved facts.
-
-### 2. Consult
-
-Use when the task has meaningful design choices. Produce two or three approaches, choose one, and state assumptions. Do not stop for approval unless the choice is high-risk or user preference would materially change the work.
-
-### 3. Plan
-
-Create a compact implementation plan unless the task is trivial. Include target files, ordered steps, validation, rollback or fallback, and open assumptions.
-
-### 4. Implement
-
-Make scoped changes following repo conventions. Preserve unrelated user changes. Before editing, tell the user what kind of files will change.
-
-### 5. Validate
-
-Run the narrowest meaningful checks first. Expand only when risk warrants it. If checks cannot run, report why and provide the best available verification.
-
-### 6. Safety Review
-
-Before git finalization or external publication:
-
-1. Inspect `git status --short`.
-2. Review the diff.
-3. Run `scripts/check_sensitive_diff.py` if this skill is available locally.
-4. Block finalization if secrets, private keys, `.env` files, certificates, or other excluded files appear in staged or unstaged changes.
-
-### 7. Finalize
-
-If the user requested git finalization:
-
-- Stage only intended files.
-- Use a concise Conventional Commits message.
-- Commit and push only when explicitly requested and permitted by the environment.
-- If no remote exists, commit locally and report that push was skipped.
-
-If the user did not request git finalization, stop after validation and summarize changed files and checks.
-
-## Failure Handling
-
-- Retry a failed phase once when the failure is likely transient or due to missing context you can gather.
-- If the same blocker remains, ask a batched question or report the blocker with the completed phase outputs.
-- If a safety review finds high-risk content, stop and explain exactly what must be fixed before continuing.
-
-## Completion Report
-
-Keep the final response short:
-
-- What changed.
-- What was validated.
-- Any skipped phase or unresolved risk.
-- Commit/push details only when performed.
+Report changes or collected information, validation, phase skips, model application limitations and unresolved issues. Distinguish observed success from a worker’s unverified report. Summarize parallel work and resource conflicts only when they affect the outcome. Include commit/push details only when performed. Do not claim success from a configured model name alone.

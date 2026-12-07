@@ -2,7 +2,22 @@
 
 Codex skill for autonomous, end-to-end task execution.
 
-This repository contains the `autonomous-workflow` skill. It orchestrates research, consultation, planning, implementation, validation, safety review, and optional git finalization while minimizing unnecessary user interruptions.
+This repository contains the `autonomous-workflow` skill. It carries out authorized code, browser and server work with bounded parallel investigation, evidence-based verification and phase-specific model selection. Git finalization happens only when requested.
+
+## Phases
+
+research → consult → plan → implement → review → push
+
+Phases that add no value, or fall outside the request, are skipped.
+
+## Execution modes
+
+| Mode | How it runs | Limits |
+|---|---|---|
+| Skill orchestration (default) | Runs in the current task. Independent investigation and verification can be delegated (parent plus at most two child agents by default). | A model switch that the runtime does not support is recorded as not applied or unverified. |
+| Strict execution | `scripts/run_workflow.py` drives `codex app-server` and checks the resolved model and effort before each phase. | Sequential and Git-only. Requires a clean Git checkout. |
+
+See [execution.md](autonomous-workflow/references/execution.md) for strict execution.
 
 ## Skill
 
@@ -10,10 +25,30 @@ This repository contains the `autonomous-workflow` skill. It orchestrates resear
 autonomous-workflow/
   SKILL.md
   agents/openai.yaml
-  references/model-routing.md
-  references/question-policy.md
-  scripts/check_sensitive_diff.py
+  config/model-policy.json
+  references/
+    browser-operations.md
+    execution.md
+    model-routing.md
+    parallel-execution.md
+    phase-handoff.md
+    question-policy.md
+    server-operations.md
+    verification.md
+  scripts/
+    check_sensitive_diff.py
+    codex_runtime.py
+    resolve_model.py
+    run_workflow.py
+    verification.py
+  tests/
 ```
+
+## Requirements
+
+- Codex
+- Python 3.9 or later (standard library only) for the scripts
+- Git for code work and strict execution
 
 ## Usage
 
@@ -29,8 +64,17 @@ Then invoke it with prompts such as:
 Use $autonomous-workflow to take this from research through validation.
 ```
 
+Model names and efforts are configured in `autonomous-workflow/config/model-policy.json`.
+
+## Tests
+
+```bash
+cd autonomous-workflow
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
+```
+
 ## Notes
 
 - The workflow asks only for blocking decisions.
-- Model routing is profile-based so the cheapest capable model can be selected per phase.
-- Safety review blocks publication when obvious secrets or excluded files appear in git changes.
+- An implementation request alone does not authorize push, publishing or deletion.
+- The secret scan before Git finalization is a heuristic, not proof that no secrets exist.

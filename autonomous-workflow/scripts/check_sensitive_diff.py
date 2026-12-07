@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import json
+import os
+from pathlib import Path
 import re
 import subprocess
 
@@ -40,19 +42,10 @@ def run_git(args: list[str]) -> str:
 
 
 def changed_files() -> list[str]:
-    output = run_git(["status", "--porcelain"])
-    files: list[str] = []
-    for line in output.splitlines():
-        if not line:
-            continue
-        path = line[3:]
-        if " -> " in path:
-            path = path.split(" -> ", 1)[1]
-        files.append(path)
-    untracked = run_git(["ls-files", "--others", "--exclude-standard"])
-    files.extend(untracked.splitlines())
-    files = sorted(set(files))
-    return files
+    # NUL separation handles spaces, newlines and quoted/renamed paths.
+    changed = run_git(["diff", "--name-only", "--no-renames", "-z", "HEAD"])
+    untracked = run_git(["ls-files", "--others", "--exclude-standard", "-z"])
+    return sorted(set(p for p in (changed + untracked).split("\0") if p))
 
 
 def diff_text() -> str:
@@ -99,6 +92,20 @@ def main() -> int:
                     }
                 )
                 break
+
+    # Untracked file bodies do not occur in git diff. Scan them explicitly.
+    try:
+        for name in run_git(["ls-files", "--others", "--exclude-standard", "-z"]).split("\0"):
+            if not name:
+                continue
+            path = Path(name)
+            content = os.readlink(path) if path.is_symlink() else path.read_bytes().decode("utf-8", errors="replace")
+            if any(pattern.search(content) for pattern in SECRET_PATTERNS):
+                findings.append({"severity": "red", "type": "possible-secret", "file": name,
+                                 "message": "Possible secret in untracked file."})
+    except OSError as exc:
+        print(json.dumps({"status": "error", "message": str(exc)}))
+        return 2
 
     status = "red" if any(item["severity"] == "red" for item in findings) else "green"
     print(
